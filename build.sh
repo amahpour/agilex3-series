@@ -4,6 +4,7 @@
 #   ./build.sh program   compile, then program the FPGA (volatile, SRAM)
 set -euo pipefail
 cd "$(dirname "$0")"
+source /opt/altera_pro/26.3/qinit.sh >/dev/null 2>&1 || true
 quartus_sh --flow compile blinky
 if [[ "${1:-}" == program ]]; then
   jtagconfig

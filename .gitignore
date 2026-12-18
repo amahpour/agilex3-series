@@ -5,3 +5,5 @@ dni/
 tmp-clearbox/
 *.qws
 *.rpt
+.qsys_edit/
+ip/reset_release/
