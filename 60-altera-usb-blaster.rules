@@ -1,0 +1,2 @@
+# Altera / Intel USB-Blaster family incl. USB-Blaster III on Terasic Atum A3 Nano (09fb:6022)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="09fb", MODE="0666", TAG+="uaccess"

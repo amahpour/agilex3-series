@@ -1,0 +1,7 @@
+output_files/
+qdb/
+db/
+dni/
+tmp-clearbox/
+*.qws
+*.rpt
