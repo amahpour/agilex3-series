@@ -1,9 +1,13 @@
+# Quartus build output
 output_files/
 qdb/
 db/
 dni/
 tmp-clearbox/
-*.qws
-*.rpt
 .qsys_edit/
-ip/reset_release/
+*.qws
+# Generated IP (regenerated from the .ip file at compile time)
+**/ip/reset_release/
+# Simulation
+sim/obj_dir/
+**/sim/obj_dir/
