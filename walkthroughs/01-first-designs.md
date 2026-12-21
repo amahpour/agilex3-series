@@ -12,7 +12,7 @@ Every block of output is real, captured on 2026-12-21. Long outputs are trimmed 
 ## What you need
 
 - A **Terasic Atum A3 Nano** (Terasic P0803, about $175 from Mouser or DigiKey) and a USB-C cable.
-- A Linux PC with about **50 GB of free disk**. These steps were tested on Linux only.
+- A Linux PC with about **50 GB of free disk**. These steps were tested on native Linux only. For Windows, see [On WSL](#on-wsl-untested).
 - A free **MyAltera account**, which you need to download the tools.
 
 ---
@@ -73,6 +73,25 @@ jtagconfig
 ```
 
 The first line is the programmer and the second is the FPGA. The numbers in brackets depend on your USB port.
+
+### On WSL (untested)
+
+These steps should also work in WSL2 on Windows, but we haven't tried it. Installing and compiling should be the same. The difference is USB: WSL can't see the board until you pass it through with [usbipd-win](https://learn.microsoft.com/windows/wsl/connect-usb).
+
+With `usbipd-win` installed, open PowerShell as administrator, find the board (USB ID `09fb:6022`), and share it. You only do this once:
+
+```powershell
+usbipd list
+usbipd bind --busid <BUSID>
+```
+
+Then, with a WSL terminal open, attach it. Do this again whenever you replug the board:
+
+```powershell
+usbipd attach --wsl --busid <BUSID>
+```
+
+Now run `jtagconfig` in WSL. The udev rule from step 1 needs systemd turned on in WSL. Keep your projects in WSL's own filesystem, not under `/mnt/c`, which is much slower.
 
 ---
 
