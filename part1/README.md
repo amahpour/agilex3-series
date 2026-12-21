@@ -1,4 +1,4 @@
-# Part 1: Getting started (OC-101)
+# Part 1: Getting started
 
 | Design | What it does | Board I/O |
 |---|---|---|
@@ -17,4 +17,4 @@ hold **KEY0** to reset, hold **KEY1** to pause.
 | KEY[0..1] | E2, K3 | 3.3-V LVCMOS | active-low (0 = pressed) |
 | SW[0..1] | A19, B24 | 1.2-V | |
 
-Step-by-step guide: [WALKTHROUGH.md](WALKTHROUGH.md). Shoot prep: [PREP-OC-101.md](PREP-OC-101.md).
+Step-by-step guide: [walkthrough 1](../walkthroughs/01-first-designs.md).
