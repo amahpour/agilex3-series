@@ -170,7 +170,11 @@ set_false_path -to [get_ports {LED[*]}]
 
 ### The Reset Release IP
 
-An Agilex 3 design has to wait until the whole chip has finished configuring. This Altera block provides the signal for that, `ninit_done`. Without it, Quartus raises **critical warning 20759**.
+An Agilex 3 design has to wait until the whole chip has finished configuring. This Altera block provides the signal for that, `ninit_done`. It's 1 while the chip is still starting up and 0 once everything is ready, so `blinky.v` uses it as its reset. Without the block, Quartus raises **critical warning 20759**.
+
+**Why does the chip need this?** Older FPGAs load a design as one long stream through a single controller, then start everything together. That's simple, but it gets slow as chips grow. Agilex splits the chip into sectors, and each one has its own small controller. They load in parallel, which is faster, but they don't all finish at exactly the same moment. If your design started right away, one part of it could be running while another was still asleep, and a counter could start from a garbage value.
+
+This is how the chip is designed to work, not a bug. `ninit_done` tells you when the last sector is ready.
 
 ```bash
 ip-deploy --component-name=altera_s10_user_rst_clkgate \
