@@ -32,3 +32,4 @@ part4/quartus/*.log
 # Written by the Nios V debug server (niosv-download)
 gdbopxdriscv.ini
 part2/sw/llm/build_*.cmake.log
+part4/sim/obj_top/

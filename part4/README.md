@@ -94,7 +94,9 @@ memory images and compares its stories with llama2.c's: all 854 tokens it
 predicts on the four prompts match the float model's. Then a Verilator
 testbench runs the Verilog and compares it with the C model at every step (q,
 k, v, attention output, the residual stream after each half-layer, the FFN
-hidden vector, the chosen token): 11,776 vectors per story, zero mismatches.
+hidden vector, the chosen token): 11,776 vectors per story, zero mismatches. A third testbench,
+[`sim/buttons.sh`](sim/buttons.sh), runs the real board top with stand-ins for
+the Altera IP and works the buttons and switches.
 
 ## Build and run
 
@@ -115,9 +117,9 @@ On the board:
 |---|---|
 | KEY0 | write another story |
 | SW[1:0] | which prompt, read when the story starts: 0 "Once upon a time", 1 "Tom and Lily went to the park", 2 "The little dog was sad because", 3 "One day, a girl named Sue found a box" |
-| LED0 | on while the engine is thinking (about 16 ms) |
-| LED1 | on while text is still going out over JTAG |
-| LED2 | heartbeat |
+| LED0 | on while the engine is thinking: about 16 ms a story, so only a flicker |
+| LED1 | on while text is still going out over JTAG: a flicker with a terminal open, steady until one connects |
+| LED2 | heartbeat, about 1.5 blinks a second |
 | LED3 | on once a story has finished |
 
 A story also starts by itself right after programming. The text waits in a
@@ -133,7 +135,7 @@ story only once the last one has gone out.
 | [`rtl/llm_mem.sv`](rtl/llm_mem.sv) | ROM and RAM building blocks |
 | [`rtl/printer.sv`](rtl/printer.sv) | Token FIFO, token-to-text table, JTAG UART writer, the tok/s line |
 | [`rtl/top.sv`](rtl/top.sv) | Board top: PLL, reset, buttons, LEDs |
-| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks against the C model, `sys_tb` prints the story |
+| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks against the C model, `sys_tb` prints the story, `buttons.sh` works the board top's buttons and switches |
 | [`quartus/`](quartus/) | Quartus project and the three IP files (PLL, JTAG UART, Reset Release) |
 | [`mem/`](mem/) | Memory images and `params.vh`, written by `fxmodel.c` |
 

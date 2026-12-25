@@ -181,10 +181,10 @@ Press Ctrl-C to leave the terminal.
 | Press KEY0 | another story |
 | Set SW1/SW0, then press KEY0 | a different prompt: 00 "Once upon a time", 01 "Tom and Lily went to the park", 10 "The little dog was sad because", 11 "One day, a girl named Sue found a box" |
 
-The LEDs show what the design is doing: LED0 lights while the engine is
-thinking (about 16 ms a story), LED1 while text is still going out over the
-USB cable, LED2 blinks as a heartbeat, and LED3 lights once a story has
-finished.
+The LEDs show what the design is doing: LED2 blinks as a heartbeat and LED3
+lights once a story has finished. LED0 (the engine thinking) and LED1 (text
+still going out over the USB cable) are on for only milliseconds per story, so
+they just flicker.
 
 The text isn't lost if the terminal isn't open: it waits on the chip until
 `juart-terminal` connects. Until then LED1 stays lit, and KEY0 does nothing,
