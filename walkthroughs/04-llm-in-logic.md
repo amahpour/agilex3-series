@@ -41,8 +41,9 @@ part4/build.sh sim
 ```
 
 This clones llama2.c, downloads the model, builds the C model, and writes the
-memory images the hardware loads (`part4/mem/`). Then it compares the integer
-model with the float one on four prompts:
+memory images the hardware loads (`part4/mem/`), including the 512 prompts the
+board picks from, listed in `part4/mem/prompts.txt`. Then it compares the
+integer model with the float one on the four hand-written prompts:
 
 ```
 wrote memory files to mem (longest token 7 bytes)
@@ -77,9 +78,13 @@ prompt 0: PASS: bit-exact with the C model
 prompt 1: PASS: bit-exact with the C model
 prompt 2: PASS: bit-exact with the C model
 prompt 3: PASS: bit-exact with the C model
+prompt 77: PASS: bit-exact with the C model
+prompt 469: PASS: bit-exact with the C model
 ```
 
-The whole run takes about 15 seconds. To see what the testbench checks, run it
+Prompts 77 and 469 are two of the 508 built ones: "Once upon a time, a happy
+cat saw a rainbow" and "One day, a big lion met a new friend". The whole run
+takes about 15 seconds. To see what the testbench checks, run it
 on one prompt (the parentheses keep you in the root of the repo):
 
 ```bash
@@ -121,8 +126,8 @@ The design is one datapath that's reused for every step of the model:
   then, for each of the 5 layers, RMSNorm, q/k/v, attention, the output
   projection, RMSNorm, the feed-forward layer; then the classifier and argmax.
 - **Everything stays on the chip.** The weights (3.2 Mbit as 12-bit integers),
-  the key/value cache for 256 tokens and the lookup tables use 332 of the 353
-  RAM blocks.
+  the key/value cache for 256 tokens, the lookup tables and the 512 prompts use
+  340 of the 353 RAM blocks.
 
 The [Part 4 README](../part4/README.md) has a block diagram and the numeric
 formats.
@@ -141,14 +146,14 @@ ends with:
 ```
 Info (24095): Timing requirements were met
 …
-Info (21793): Quartus Prime Full Compilation was successful. 0 errors, 27 warnings
+Info (21793): Quartus Prime Full Compilation was successful. 0 errors, 26 warnings
 ```
 
 The design uses half the logic and nearly all the on-chip RAM:
 
 ```
-Logic utilization (in ALMs) : 23,117 / 45,800 ( 50 % )
-Total RAM Blocks : 332 / 353 ( 94 % )
+Logic utilization (in ALMs) : 23,138 / 45,800 ( 51 % )
+Total RAM Blocks : 340 / 353 ( 96 % )
 Total DSP Blocks : 45 / 184 ( 24 % )
 ```
 
@@ -163,6 +168,7 @@ juart-terminal: connected to hardware target using JTAG UART on cable
 juart-terminal: "Atum A3 Nano [1-11.2-iface0]", device 1, instance 0
 juart-terminal: (Use the IDE stop button or Ctrl-C to terminate)
 
+Prompt: Once upon a time
 Once upon a time, there was a little girl named Lily. She loved to play outside in the park. One day, she saw a big, red ball. She wanted to play with it, but it was too high.
 Lily's mom said, "Lily, let's go to the park." Lily was sad and didn't know what to do. She said, "I want to play with your ball, but I can't find it."
 Lily was sad and didn't know what to do. She said, "I'm sorry, Lily. I didn't know what to do."
@@ -172,15 +178,26 @@ achieved tok/s: 15961
 (255 tokens in 1597576 clock cycles at 100 MHz, 6265 cycles per token)
 ```
 
+The `Prompt:` line shows what the model was given, and the story continues it.
 The board's story is identical to the simulation's, and to llama2.c's on a PC.
-Press Ctrl-C to leave the terminal.
+Leave the terminal open for the next step.
 
 ## Step 5 — Try it
 
-| Do this | You should see |
-|---|---|
-| Press KEY0 | another story |
-| Set SW1/SW0, then press KEY0 | a different prompt: 00 "Once upon a time", 01 "Tom and Lily went to the park", 10 "The little dog was sad because", 11 "One day, a girl named Sue found a box" |
+Press KEY0. The board picks one of its 512 prompts at random, prints it, and
+writes a story from it:
+
+```
+Prompt: One day, a big lion met a new friend
+One day, a big lion met a new friend named Jack. Jack was very excited to play with his friends. …
+
+achieved tok/s: 16142
+(241 tokens in 1492996 clock cycles at 100 MHz, 6195 cycles per token)
+```
+
+Press it again for another. Each prompt always gives the same story, because
+the model always takes the most likely next word; a different prompt gives a
+different story. Press Ctrl-C to leave the terminal.
 
 The LEDs show what the design is doing: LED2 blinks as a heartbeat and LED3
 lights once a story has finished. LED0 (the engine thinking) and LED1 (text

@@ -1,5 +1,5 @@
 // top_tb.sv - the real board top (rtl/top.sv) with stand-ins for the Altera IP,
-// so sim/buttons.sh can work the buttons and switches in Verilator.
+// so sim/buttons.sh can work the buttons in Verilator.
 `default_nettype none
 module reset_release (output wire ninit_done);
     assign ninit_done = 1'b0;                      // device finished configuring
@@ -11,6 +11,7 @@ module pll (input wire refclk, input wire rst, output wire outclk_0, output wire
     assign locked = (n == 4'hf);
 endmodule
 import "DPI-C" function int host_connected();
+import "DPI-C" function void uart_put(input int c);  // each byte the board sends, to the C++ side
 // Same handshake as altera_avalon_jtag_uart: 64-byte FIFO, drained only while juart-terminal is connected
 module jtag_uart (input wire clk, input wire rst_n, input wire av_chipselect, input wire av_address,
                   input wire av_read_n, output logic [31:0] av_readdata, input wire av_write_n,
@@ -23,7 +24,7 @@ module jtag_uart (input wire clk, input wire rst_n, input wire av_chipselect, in
             av_waitrequest <= ~(av_chipselect & (~av_read_n | ~av_write_n) & av_waitrequest);
             if (av_chipselect & ~av_write_n & av_waitrequest) begin
                 if (used >= 64) $display("\nUART OVERFLOW");
-                $write("%c", av_writedata[7:0]);
+                uart_put(int'(av_writedata[7:0]));
                 used = used + 1;
             end
             if (av_chipselect & ~av_read_n & av_waitrequest) av_readdata <= av_address ? {16'(64 - used), 16'd0} : 32'd0;
@@ -32,6 +33,6 @@ module jtag_uart (input wire clk, input wire rst_n, input wire av_chipselect, in
         end
     end
 endmodule
-module top_tb (input wire clk, input wire [1:0] KEY, input wire [1:0] SW, output wire [3:0] LED);
-    top u_top (.CLOCK0_50(clk), .KEY(KEY), .SW(SW), .LED(LED));
+module top_tb (input wire clk, input wire [1:0] KEY, output wire [3:0] LED);
+    top u_top (.CLOCK0_50(clk), .KEY(KEY), .LED(LED));
 endmodule

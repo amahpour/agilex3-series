@@ -3,8 +3,10 @@
 // The engine drops each token into a FIFO deep enough for a whole story, so it
 // never waits for the (slow) JTAG link. This module drains the FIFO, looks up
 // each token's bytes in a table, and writes them to the JTAG UART one at a
-// time, checking that the UART has room first. When the story is over it
-// prints the speed the way llama2.c does: "achieved tok/s: N".
+// time, checking that the UART has room first. Each story starts with a
+// "Prompt: ..." line: the printer prints the prompt's tokens, then goes back
+// in the FIFO and prints the whole story from its first token. When the story
+// is over it prints the speed the way llama2.c does: "achieved tok/s: N".
 `default_nettype none
 
 module printer #(
@@ -17,6 +19,7 @@ module printer #(
     input  wire         tok_valid,
     input  wire  [8:0]  tok_id,
     input  wire         tok_after_bos,
+    input  wire         tok_prompt,     // token came from the prompt
     input  wire         story_done,     // pulse
     input  wire  [8:0]  ntok,
     input  wire  [31:0] ncycles,
@@ -31,11 +34,11 @@ module printer #(
     input  wire         av_waitrequest
 );
     // ---------------------------------------------------------- token FIFO
-    (* ramstyle = "M20K, no_rw_check" *) logic [9:0] fifo[0:511];
-    logic [8:0] wp, rp;
-    logic [9:0] fifo_q;
+    (* ramstyle = "M20K, no_rw_check" *) logic [10:0] fifo[0:511];
+    logic [8:0] wp, rp, rp0;
+    logic [10:0] fifo_q;
     always_ff @(posedge clk)
-        if (tok_valid) fifo[wp] <= {tok_after_bos, tok_id};
+        if (tok_valid) fifo[wp] <= {tok_prompt, tok_after_bos, tok_id};
     always_ff @(posedge clk)
         fifo_q <= fifo[rp];
     wire fifo_empty = wp == rp;
@@ -45,9 +48,10 @@ module printer #(
     logic [7:0]  ts_q;
     rom2 #(.W(8), .D(8192), .FILE({MEM, "tokstr.hex"})) u_ts (.clk(clk), .addr(ts_addr), .q(ts_q));
 
-    // the closing message; bytes 1-4 stand for the four numbers
-    localparam int MSGLEN = 80;
-    localparam logic [8*MSGLEN-1:0] MSG = "\n\nachieved tok/s: \001\n(\002 tokens in \003 clock cycles at 100 MHz, \004 cycles per token)\n";
+    // fixed text: the prompt label (bytes 0-8) and the closing message (9-88),
+    // whose first byte also ends the prompt line; bytes 1-4 stand for the four numbers
+    localparam int MSGLEN = 89;
+    localparam logic [8*MSGLEN-1:0] MSG = "\nPrompt: \n\nachieved tok/s: \001\n(\002 tokens in \003 clock cycles at 100 MHz, \004 cycles per token)\n";
 
     // ---------------------------------------------------------- divider
     // 64 / 32 bit restoring divider, one quotient bit per clock
@@ -82,9 +86,13 @@ module printer #(
     typedef enum logic [4:0] {
         S_IDLE, S_FIFO, S_FIFO2, S_TOK, S_TOKW, S_TOKB,
         S_DIV1, S_DIV1W, S_DIV2, S_DIV2W, S_MSG, S_NUM, S_DIGIT, S_DIGITW, S_PUTNUM,
-        S_PUT, S_RDCTL, S_WRDATA
+        S_PUT, S_RDCTL, S_WRDATA, S_REWIND
     } state_t;
-    state_t      st, ret;
+    state_t      st, ret, mret;
+    // where the printer is in a story: not started, printing the prompt line, printing the story
+    typedef enum logic [1:0] { PM_NONE, PM_PROMPT, PM_STORY } pmode_t;
+    pmode_t      pmode;
+    logic [6:0]  mend;
     logic        after_bos, pending;
     logic [8:0]  tok;
     logic [3:0]  c, wait_n;
@@ -106,15 +114,36 @@ module printer #(
             S_IDLE:
                 if (!fifo_empty) st <= S_FIFO;
                 else if (pending) begin
-                    pending <= 1'b0;
-                    st <= S_DIV1;
+                    if (pmode == PM_PROMPT) begin  // the story ended with the prompt
+                        mi <= 7'd9; mend <= 7'd10; mret <= S_REWIND;
+                        st <= S_MSG;
+                    end else begin
+                        pending <= 1'b0;
+                        pmode <= PM_NONE;
+                        st <= S_DIV1;
+                    end
                 end
             S_FIFO: st <= S_FIFO2;  // fifo_q is ready next clock
             S_FIFO2: begin
-                {after_bos, tok} <= fifo_q;
+                {after_bos, tok} <= fifo_q[9:0];
                 rp <= rp + 9'd1;
                 c <= 4'd0;
-                st <= S_TOK;
+                if (fifo_q[9] && pmode == PM_NONE) begin
+                    // a story's first token: print "Prompt: " and then the prompt's tokens
+                    rp0 <= rp;
+                    pmode <= PM_PROMPT;
+                    mi <= 7'd0; mend <= 7'd9; mret <= S_TOK;
+                    st <= S_MSG;
+                end else if (pmode == PM_PROMPT && !fifo_q[10]) begin
+                    // the model's first token: end the prompt line, go back and print the story
+                    mi <= 7'd9; mend <= 7'd10; mret <= S_REWIND;
+                    st <= S_MSG;
+                end else st <= S_TOK;
+            end
+            S_REWIND: begin
+                rp <= rp0;
+                pmode <= PM_STORY;
+                st <= S_IDLE;
             end
             S_TOK: begin
                 ts_addr <= {tok, c};
@@ -159,11 +188,11 @@ module printer #(
             S_DIV2W:
                 if (!dv_start && !dv_busy) begin
                     num[4] <= dv_q[31:0];
-                    mi <= 7'd0;
+                    mi <= 7'd9; mend <= 7'd89; mret <= S_IDLE;
                     st <= S_MSG;
                 end
             S_MSG:
-                if (mi == 7'(MSGLEN)) st <= S_IDLE;
+                if (mi == mend) st <= mret;
                 else begin
                     ch <= mb;
                     mi <= mi + 7'd1;
@@ -229,6 +258,7 @@ module printer #(
             wp <= 9'd0;
             rp <= 9'd0;
             pending <= 1'b0;
+            pmode <= PM_NONE;
             av_chipselect <= 1'b0;
             av_read_n <= 1'b1;
             av_write_n <= 1'b1;

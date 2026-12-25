@@ -35,14 +35,35 @@ enum { W_QKV = 0, W_WO = 128, W_W13 = 192, W_W2 = 536 };  // word offsets in a l
 enum { S_QKV = 0, S_WO = 128, S_W13 = 192, S_W2 = 536 };  // row (scale) offsets in a layer
 enum { W_CLS = NL * WORDS_L, S_CLS = NL * ROWS_L };
 enum { NWORDS = W_CLS + VOC, NROWS = S_CLS + VOC };
-enum { NPROMPT = 4, PROMPT_MAX = 32 };
+enum { NPROMPT = 512, PROMPT_MAX = 32, NCAL = 4 };
 
-static const char *PROMPTS[NPROMPT] = {
+// KEY0 picks one of these at random. Prompt 0 is llama2.c's default, the story
+// at power-up; 0-3 are hand-written, and the rest are built from three pieces:
+// "<opening> <who> <what>", 2 x 16 x 16 combinations.
+static const char *FIXED[NCAL] = {
     "Once upon a time",
     "Tom and Lily went to the park",
     "The little dog was sad because",
     "One day, a girl named Sue found a box",
 };
+static const char *OPENING[2] = {"Once upon a time,", "One day,"};
+static const char *WHO[16] = {
+    "a little girl named Lily", "a boy named Tom", "a little dog", "a big bear", "a happy cat", "a small bird",
+    "a girl named Sue", "a boy named Ben", "a funny frog", "a little fish", "a kind mom", "an old man",
+    "a tiny bunny", "a big lion", "a shy duck", "a red car",
+};
+static const char *WHAT[16] = {
+    "found a box", "lost a ball", "saw a big tree", "wanted to fly", "made a cake", "met a new friend",
+    "went to the beach", "heard a loud noise", "found a shiny key", "climbed a hill", "had a bad dream",
+    "got a new toy", "played in the mud", "saw a rainbow", "wanted a cookie", "found a little egg",
+};
+static char PROMPTS[NPROMPT][96];
+static void make_prompts(void) {
+    for (int p = 0; p < NPROMPT; p++) {
+        if (p < NCAL) snprintf(PROMPTS[p], sizeof PROMPTS[p], "%s", FIXED[p]);
+        else snprintf(PROMPTS[p], sizeof PROMPTS[p], "%s %s %s", OPENING[(p >> 8) & 1], WHO[(p >> 4) & 15], WHAT[p & 15]);
+    }
+}
 
 typedef struct {
     int16_t w[NWORDS][64];     // weight words: 64 x int12 per word
@@ -496,9 +517,18 @@ static void write_mem(const char *dir, Tokenizer *tok) {
     f = fopen_mem(dir, "eps.hex");
     for (int i = 0; i < 32; i++) fprintf(f, "%06x\n", M.eps_term[i]);
     fclose(f);
-    f = fopen_mem(dir, "prompts.hex");  // address p*32+i, 0 ends the prompt
+    // address p*32+i, 0 ends the prompt; 9 binary digits a line, because a hex
+    // file would need 12 bits and Quartus would warn about every line
+    f = fopen_mem(dir, "prompts.mem");
     for (int p = 0; p < NPROMPT; p++)
-        for (int i = 0; i < PROMPT_MAX; i++) fprintf(f, "%03x\n", i < M.nprompt[p] ? M.prompt[p][i] : 0);
+        for (int i = 0; i < PROMPT_MAX; i++) {
+            int v = i < M.nprompt[p] ? M.prompt[p][i] : 0;
+            for (int b = 8; b >= 0; b--) fputc('0' + ((v >> b) & 1), f);
+            fputc('\n', f);
+        }
+    fclose(f);
+    f = fopen_mem(dir, "prompts.txt");  // the same prompts as text, for reading
+    for (int p = 0; p < NPROMPT; p++) fprintf(f, "%3d  %s\n", p, PROMPTS[p]);
     fclose(f);
     f = fopen_mem(dir, "tokstr.hex");  // address token*16+c: the bytes this token prints, 0-terminated
     int longest = 0;
@@ -547,18 +577,20 @@ int main(int argc, char **argv) {
     build_transformer(&T, argv[1]);
     build_tokenizer(&tok, argv[2], T.config.vocab_size);
     build_fx(&T);
+    make_prompts();
     for (int p = 0; p < NPROMPT; p++) {
-        int buf[PROMPT_MAX + 8];
-        encode(&tok, (char *)PROMPTS[p], 1, 0, buf, &M.nprompt[p]);
-        assert(M.nprompt[p] < PROMPT_MAX);
+        int buf[256];
+        encode(&tok, PROMPTS[p], 1, 0, buf, &M.nprompt[p]);
+        assert(M.nprompt[p] <= PROMPT_MAX);
         memcpy(M.prompt[p], buf, sizeof(int) * M.nprompt[p]);
     }
+    if (pr < 0 || pr >= NPROMPT) { fprintf(stderr, "prompt must be 0..%d\n", NPROMPT - 1); return 1; }
 
-    // calibrate the q/k/v formats on all prompts with the float model: 2 bits of headroom in int16
+    // calibrate the q/k/v formats on the hand-written prompts with the float model: 2 bits of headroom in int16
     static int ftoks[NPROMPT][MAXPOS + 1];
     static Text ftext[NPROMPT];
-    int fn[NPROMPT];
-    for (int p = 0; p < NPROMPT; p++) fn[p] = gen_float(&T, &tok, p, steps, ftoks[p], &ftext[p], 1);
+    static int fn[NPROMPT];
+    for (int p = 0; p < NCAL; p++) fn[p] = gen_float(&T, &tok, p, steps, ftoks[p], &ftext[p], 1);
     for (int l = 0; l < NL; l++) {
         M.f_q[l] = (int)floor(log2(8192.0 / st_q[l]));
         M.f_k[l] = (int)floor(log2(8192.0 / st_k[l]));
@@ -571,8 +603,8 @@ int main(int argc, char **argv) {
     if (memdir) write_mem(memdir, &tok);
 
     int total_agree = 0, total_cmp = 0;
-    for (int p = 0; p < NPROMPT; p++) {
-        if (trace && p != pr) continue;
+    for (int p = trace ? pr : 0; p < (trace ? pr + 1 : NCAL); p++) {
+        if (p >= NCAL) fn[p] = gen_float(&T, &tok, p, steps, ftoks[p], &ftext[p], 0);
         // teacher forcing: feed the float model's tokens, count matching argmaxes
         memset(&S, 0, sizeof S);
         int agree = 0, cmp = 0, first_miss = -1;

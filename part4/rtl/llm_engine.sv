@@ -15,12 +15,13 @@ module llm_engine #(
     input  wire         clk,
     input  wire         rst,
     input  wire         start,          // pulse: write a story
-    input  wire  [1:0]  prompt_sel,
+    input  wire  [8:0]  prompt_sel,     // which of the 512 prompts in prompts.mem
     input  wire  [8:0]  steps,          // positions to run, <= MAXPOS (256 like llama2.c)
     output logic        busy,
     output logic        tok_valid,      // one pulse per printed token
     output logic [8:0]  tok_id,
     output logic        tok_after_bos,  // previous token was BOS: drop a leading space
+    output logic        tok_prompt,     // this token is part of the prompt, not written by the model
     output logic        done,           // pulse when the story ends
     output logic [8:0]  ntok,           // tokens timed (pos - 1, as llama2.c counts)
     output logic [31:0] ncycles         // clocks from the first token to the end
@@ -91,7 +92,7 @@ module llm_engine #(
     logic [8:0]  token, pos, pnext, bidx;
     logic [2:0]  layer;
     logic [1:0]  nsel;      // which norm: 0 attention, 1 ffn, 2 final
-    logic [1:0]  psel;
+    logic [8:0]  psel;
     logic [8:0]  steps_r;
     logic [2:0]  sub;
     logic [9:0]  cnt, cnt_max;
@@ -136,12 +137,12 @@ module llm_engine #(
     logic [191:0]  scdata, sc_wdata;
     logic [1023:0] edata;
     logic [31:0]   rdata;
-    logic [11:0]   pdata;
+    logic [8:0]    pdata;
     logic [15:0]   rsq_q, rcp_q, sig_q;
     logic [15:0]   ex_q[8];
     logic [8:0]    emb_addr;
     logic [9:0]    rope_addr;
-    logic [6:0]    pr_addr;
+    logic [13:0]   pr_addr;
     logic [10:0]   rs_idx;
     logic [9:0]    na_idx;
     logic [11:0]   sg_idx;
@@ -163,7 +164,7 @@ module llm_engine #(
     rom2 #(.W(24), .D(NROWS), .FILE({MEM, "scales.hex"})) u_s (.clk(clk), .addr(tg[5].s_addr), .q(sdata));
     rom2 #(.W(1024), .D(512), .FILE({MEM, "emb.hex"})) u_e (.clk(clk), .addr(emb_addr), .q(edata));
     rom2 #(.W(32), .D(1024), .FILE({MEM, "rope.hex"})) u_r (.clk(clk), .addr(rope_addr), .q(rdata));
-    rom2 #(.W(12), .D(128), .FILE({MEM, "prompts.hex"})) u_p (.clk(clk), .addr(pr_addr), .q(pdata));
+    rom2 #(.W(9), .D(16384), .FILE({MEM, "prompts.mem"}), .BIN(1'b1)) u_p (.clk(clk), .addr(pr_addr), .q(pdata));  // 512 x 32 tokens
     rom2 #(.W(16), .D(1536), .FILE({MEM, "rsqrt.hex"})) u_rs (.clk(clk), .addr(rs_idx), .q(rsq_q));
     rom2 #(.W(16), .D(1024), .FILE({MEM, "recip.hex"})) u_rc (.clk(clk), .addr(na_idx), .q(rcp_q));
     rom2 #(.W(16), .D(4096), .FILE({MEM, "sigmoid.hex"})) u_sg (.clk(clk), .addr(sg_idx), .q(sig_q));
@@ -616,6 +617,7 @@ module llm_engine #(
                     tok_valid <= 1'b1;
                     tok_id <= nxt;
                     tok_after_bos <= token == 9'd1;
+                    tok_prompt <= pnext != 9'd0;
                     token <= nxt;
                     if (pos + 9'd1 == steps_r) phase <= P_DONE;
                     else begin sub <= 3'd0; phase <= P_EMB; end

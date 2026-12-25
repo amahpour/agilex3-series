@@ -30,11 +30,6 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[1]
 set_location_assignment PIN_E2 -to KEY[0]
 set_location_assignment PIN_K3 -to KEY[1]
-# Slide switches
-set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[0]
-set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[1]
-set_location_assignment PIN_A19 -to SW[0]
-set_location_assignment PIN_B24 -to SW[1]
 # User LEDs (active-low)
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[1]

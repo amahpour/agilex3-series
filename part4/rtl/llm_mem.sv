@@ -5,14 +5,19 @@
 module rom2 #(
     parameter int W = 8,
     parameter int D = 256,
-    parameter FILE = ""
+    parameter FILE = "",
+    parameter bit BIN = 1'b0  // FILE holds binary digits: for widths that aren't whole hex digits
 ) (
     input  wire                 clk,
     input  wire [$clog2(D)-1:0] addr,
     output logic [W-1:0]        q
 );
     logic [W-1:0] mem[0:D-1];
-    initial $readmemh(FILE, mem);
+    if (BIN) begin : g_bin
+        initial $readmemb(FILE, mem);
+    end else begin : g_hex
+        initial $readmemh(FILE, mem);
+    end
     logic [W-1:0] q1;
     always_ff @(posedge clk) begin
         q1 <= mem[addr];

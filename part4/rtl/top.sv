@@ -1,18 +1,18 @@
 // top.sv - Atum A3 Nano board top for the logic-only LLM.
 //
 //   CLOCK0_50  50 MHz board clock -> PLL -> 100 MHz
-//   KEY[0]     write another story (SW[1:0] picks the prompt)
+//   KEY[0]     write another story, from a prompt picked at random
 //   LED[0]     on while the engine is thinking
 //   LED[1]     on while text is still going out over JTAG
 //   LED[2]     heartbeat (the clock is running)
 //   LED[3]     on once a story has finished
-// The story appears in juart-terminal; a story also starts on its own at power-up.
+// The story appears in juart-terminal; a story also starts on its own at power-up,
+// from prompt 0, "Once upon a time".
 `default_nettype none
 
 module top (
     input  wire       CLOCK0_50,
     input  wire [1:0] KEY,
-    input  wire [1:0] SW,
     output wire [3:0] LED
 );
     localparam MEM = "../mem/";
@@ -28,26 +28,31 @@ module top (
         else rst_sync <= {rst_sync[1:0], 1'b0};
     wire rst = rst_sync[2];
 
-    // buttons and switches are not in step with the clock: synchronize them
-    logic [3:0] in1 = 4'b0011, in2 = 4'b0011;
+    // the buttons are not in step with the clock: synchronize them
+    logic [1:0] in1 = 2'b11, in2 = 2'b11;
     always_ff @(posedge clk) begin
-        in1 <= {SW, KEY};
+        in1 <= KEY;
         in2 <= in1;
     end
     wire key0 = ~in2[0];
-    wire [1:0] sw = in2[3:2];
+
+    // a counter that wraps every 5 microseconds: its value when KEY0 goes down
+    // can't be timed by a hand, so it picks the prompt at random
+    logic [8:0] rnd = 9'd0;
+    always_ff @(posedge clk) rnd <= rnd + 9'd1;
 
     // ---------------------------------------------------------- engine
-    logic        start, busy, tok_valid, tok_after_bos, done, pr_busy;
+    logic        start, busy, tok_valid, tok_after_bos, tok_prompt, done, pr_busy;
+    logic [8:0]  psel;
     logic [8:0]  tok_id, ntok;
     logic [31:0] ncycles;
 
     llm_engine #(.MEM(MEM)) u_engine (
-        .clk(clk), .rst(rst), .start(start), .prompt_sel(sw), .steps(9'd256),
-        .busy(busy), .tok_valid(tok_valid), .tok_id(tok_id), .tok_after_bos(tok_after_bos),
+        .clk(clk), .rst(rst), .start(start), .prompt_sel(psel), .steps(9'd256),
+        .busy(busy), .tok_valid(tok_valid), .tok_id(tok_id), .tok_after_bos(tok_after_bos), .tok_prompt(tok_prompt),
         .done(done), .ntok(ntok), .ncycles(ncycles));
 
-    // start once after reset, then on each KEY[0] press when idle
+    // start once after reset (prompt 0), then on each KEY[0] press when idle (a random prompt)
     logic        auto = 1'b1, key0_d;
     logic [19:0] hold;
     always_ff @(posedge clk) begin
@@ -62,8 +67,12 @@ module top (
                 if (&hold) begin  // ~10 ms after reset
                     auto <= 1'b0;
                     start <= 1'b1;
+                    psel <= 9'd0;
                 end
-            end else if (key0 && !key0_d) start <= 1'b1;
+            end else if (key0 && !key0_d) begin
+                start <= 1'b1;
+                psel <= rnd;
+            end
         end
     end
 
@@ -73,7 +82,7 @@ module top (
 
     printer #(.MEM(MEM)) u_printer (
         .clk(clk), .rst(rst), .tok_valid(tok_valid), .tok_id(tok_id), .tok_after_bos(tok_after_bos),
-        .story_done(done), .ntok(ntok), .ncycles(ncycles), .busy(pr_busy),
+        .tok_prompt(tok_prompt), .story_done(done), .ntok(ntok), .ncycles(ncycles), .busy(pr_busy),
         .av_chipselect(av_cs), .av_address(av_addr), .av_read_n(av_rd_n), .av_write_n(av_wr_n),
         .av_writedata(av_wdata), .av_readdata(av_rdata), .av_waitrequest(av_wait));
 

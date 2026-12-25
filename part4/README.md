@@ -7,6 +7,7 @@ program counter. A fixed state machine walks the model and drives 64
 multipliers. The board writes a story over USB and measures its own speed.
 
 ```text
+Prompt: Once upon a time
 Once upon a time, there was a little girl named Lily. She loved to play outside in the park. One day, she saw a big, red ball. She wanted to play with it, but it was too high.
 Lily's mom said, "Lily, let's go to the park." Lily was sad and didn't know what to do. …
 
@@ -15,7 +16,8 @@ achieved tok/s: 15961
 ```
 
 That's the board's output, word for word the same story llama2.c writes on a
-PC with floating point.
+PC with floating point. Press KEY0 and the board picks another prompt at
+random, prints it, and writes a new story from it.
 
 ## Results
 
@@ -35,10 +37,10 @@ code, at 100 MHz.
 
 | Resource | Used | Of |
 |---|---|---|
-| Logic (ALMs) | 23,117 (50%) | 45,800 |
-| RAM blocks (M20K) | 332 (94%) | 353 |
+| Logic (ALMs) | 23,138 (51%) | 45,800 |
+| RAM blocks (M20K) | 340 (96%) | 353 |
 | DSP blocks | 45 (24%) | 184 |
-| Clock | 100 MHz: timing met, with 0.015 ns to spare | |
+| Clock | 100 MHz: timing met, with 0.2 ns to spare | |
 
 Each token takes about 5,000 clock cycles at the start of a story and about
 7,500 by token 256, because attention looks back over every earlier token.
@@ -91,12 +93,13 @@ drifted.
 **Checked twice before touching the board.** [`model/fxmodel.c`](model/fxmodel.c)
 is an integer-only C model of exactly what the hardware computes. It writes the
 memory images and compares its stories with llama2.c's: all 854 tokens it
-predicts on the four prompts match the float model's. Then a Verilator
+predicts on the four hand-written prompts match the float model's. Then a Verilator
 testbench runs the Verilog and compares it with the C model at every step (q,
 k, v, attention output, the residual stream after each half-layer, the FFN
-hidden vector, the chosen token): 11,776 vectors per story, zero mismatches. A third testbench,
-[`sim/buttons.sh`](sim/buttons.sh), runs the real board top with stand-ins for
-the Altera IP and works the buttons and switches.
+hidden vector, the chosen token): 11,776 vectors per story, zero mismatches,
+on six prompts. A third testbench, [`sim/buttons.sh`](sim/buttons.sh), runs the
+real board top with stand-ins for the Altera IP, presses KEY0, and checks what
+the board prints.
 
 ## Build and run
 
@@ -115,16 +118,21 @@ On the board:
 
 | | |
 |---|---|
-| KEY0 | write another story |
-| SW[1:0] | which prompt, read when the story starts: 0 "Once upon a time", 1 "Tom and Lily went to the park", 2 "The little dog was sad because", 3 "One day, a girl named Sue found a box" |
+| KEY0 | write another story, from one of 512 prompts picked at random |
 | LED0 | on while the engine is thinking: about 16 ms a story, so only a flicker |
 | LED1 | on while text is still going out over JTAG: a flicker with a terminal open, steady until one connects |
 | LED2 | heartbeat, about 1.5 blinks a second |
 | LED3 | on once a story has finished |
 
-A story also starts by itself right after programming. The text waits in a
-FIFO until `juart-terminal` connects, so you won't miss it. KEY0 starts a new
-story only once the last one has gone out.
+Each story begins with a `Prompt:` line, the words the model was given; the
+story that follows continues them. The prompts are listed in
+[`mem/prompts.txt`](mem/prompts.txt): four written by hand and 508 built from
+three pieces, like "One day, a big lion met a new friend". KEY0 picks one from
+a counter that wraps every 5 microseconds, too fast for any hand to time.
+
+A story also starts by itself right after programming, from prompt 0, "Once
+upon a time". The text waits in a FIFO until `juart-terminal` connects, so you
+won't miss it. KEY0 starts a new story only once the last one has gone out.
 
 ## Files
 
@@ -133,11 +141,11 @@ story only once the last one has gone out.
 | [`model/fxmodel.c`](model/fxmodel.c) | Integer C model: quantizes the model, writes `mem/`, checks against float, writes traces |
 | [`rtl/llm_engine.sv`](rtl/llm_engine.sv) | The engine: sequencer and datapath |
 | [`rtl/llm_mem.sv`](rtl/llm_mem.sv) | ROM and RAM building blocks |
-| [`rtl/printer.sv`](rtl/printer.sv) | Token FIFO, token-to-text table, JTAG UART writer, the tok/s line |
-| [`rtl/top.sv`](rtl/top.sv) | Board top: PLL, reset, buttons, LEDs |
-| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks against the C model, `sys_tb` prints the story, `buttons.sh` works the board top's buttons and switches |
+| [`rtl/printer.sv`](rtl/printer.sv) | Token FIFO, token-to-text table, JTAG UART writer, the prompt line and the tok/s line |
+| [`rtl/top.sv`](rtl/top.sv) | Board top: PLL, reset, KEY0 and the random prompt, LEDs |
+| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks against the C model, `sys_tb` prints the story, `buttons.sh` presses KEY0 on the board top and checks what it prints |
 | [`quartus/`](quartus/) | Quartus project and the three IP files (PLL, JTAG UART, Reset Release) |
-| [`mem/`](mem/) | Memory images and `params.vh`, written by `fxmodel.c` |
+| [`mem/`](mem/) | Memory images and `params.vh`, written by `fxmodel.c`; `prompts.txt` lists the 512 prompts |
 
 ## Credits
 
