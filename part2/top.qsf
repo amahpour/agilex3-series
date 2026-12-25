@@ -1,0 +1,164 @@
+# Part 2: a Nios V/g system on the Atum A3 Nano
+# Device and configuration settings, and the pin assignments, from Terasic's Atum A3 Nano golden_top
+set_global_assignment -name FAMILY "Agilex 3"
+set_global_assignment -name DEVICE A3CZ135BB18AE7S
+set_global_assignment -name DEVICE_FILTER_PACKAGE VPBGA
+set_global_assignment -name USE_CONF_DONE SDM_IO16
+set_global_assignment -name USE_INIT_DONE SDM_IO13
+set_global_assignment -name STRATIXV_CONFIGURATION_SCHEME "ACTIVE SERIAL X4"
+set_global_assignment -name ACTIVE_SERIAL_CLOCK AS_FREQ_100MHZ
+set_global_assignment -name DEVICE_INITIALIZATION_CLOCK OSC_CLK_1_125MHZ
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name TOP_LEVEL_ENTITY top
+set_global_assignment -name VERILOG_FILE top.v
+set_global_assignment -name SDC_FILE top.sdc
+set_global_assignment -name IP_FILE ip/reset_release.ip
+set_global_assignment -name IP_FILE ip/sys_pll.ip
+# The Platform Designer system, generated from niosv_sys.tcl by build.sh
+set_global_assignment -name QSYS_FILE niosv_sys.qsys
+set_global_assignment -name IP_SEARCH_PATHS "sdram_axi/**/*;ci_dot4/**/*"
+set_instance_assignment -name IO_STANDARD "1.2-V" -to CLOCK0_50
+set_location_assignment PIN_K43 -to CLOCK0_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[1]
+set_location_assignment PIN_E2 -to KEY[0]
+set_location_assignment PIN_K3 -to KEY[1]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[0]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[1]
+set_location_assignment PIN_A19 -to SW[0]
+set_location_assignment PIN_B24 -to SW[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[3]
+set_location_assignment PIN_AG2 -to LED[0]
+set_location_assignment PIN_AM6 -to LED[1]
+set_location_assignment PIN_AF1 -to LED[2]
+set_location_assignment PIN_AF2 -to LED[3]
+set_location_assignment PIN_BK40 -to DRAM_CKE
+set_location_assignment PIN_BN34 -to DRAM_CS_n
+set_location_assignment PIN_BM31 -to DRAM_RAS_n
+set_location_assignment PIN_BH40 -to DRAM_CAS_n
+set_location_assignment PIN_BM34 -to DRAM_WE_n
+set_location_assignment PIN_BE6 -to DRAM_DQM[0]
+set_location_assignment PIN_BM19 -to DRAM_DQM[1]
+set_location_assignment PIN_BJ2 -to DRAM_DQM[2]
+set_location_assignment PIN_BM14 -to DRAM_DQM[3]
+set_location_assignment PIN_BN26 -to DRAM_ADDR[0]
+set_location_assignment PIN_BH27 -to DRAM_ADDR[1]
+set_location_assignment PIN_BM26 -to DRAM_ADDR[2]
+set_location_assignment PIN_BH21 -to DRAM_ADDR[3]
+set_location_assignment PIN_BH26 -to DRAM_ADDR[4]
+set_location_assignment PIN_BH18 -to DRAM_ADDR[5]
+set_location_assignment PIN_BK18 -to DRAM_ADDR[6]
+set_location_assignment PIN_BH32 -to DRAM_ADDR[7]
+set_location_assignment PIN_BM24 -to DRAM_ADDR[8]
+set_location_assignment PIN_BH35 -to DRAM_ADDR[9]
+set_location_assignment PIN_BN27 -to DRAM_ADDR[10]
+set_location_assignment PIN_BN29 -to DRAM_ADDR[11]
+set_location_assignment PIN_BK26 -to DRAM_ADDR[12]
+set_location_assignment PIN_BH43 -to DRAM_BA[0]
+set_location_assignment PIN_BM29 -to DRAM_BA[1]
+set_location_assignment PIN_BM50 -to DRAM_DQ[0]
+set_location_assignment PIN_BM51 -to DRAM_DQ[1]
+set_location_assignment PIN_BN47 -to DRAM_DQ[2]
+set_location_assignment PIN_BM47 -to DRAM_DQ[3]
+set_location_assignment PIN_BL51 -to DRAM_DQ[4]
+set_location_assignment PIN_BH50 -to DRAM_DQ[5]
+set_location_assignment PIN_BK50 -to DRAM_DQ[6]
+set_location_assignment PIN_BH46 -to DRAM_DQ[7]
+set_location_assignment PIN_BM37 -to DRAM_DQ[8]
+set_location_assignment PIN_BN37 -to DRAM_DQ[9]
+set_location_assignment PIN_BM42 -to DRAM_DQ[10]
+set_location_assignment PIN_BN42 -to DRAM_DQ[11]
+set_location_assignment PIN_BM44 -to DRAM_DQ[12]
+set_location_assignment PIN_BN45 -to DRAM_DQ[13]
+set_location_assignment PIN_BN39 -to DRAM_DQ[14]
+set_location_assignment PIN_BM45 -to DRAM_DQ[15]
+set_location_assignment PIN_BG2 -to DRAM_DQ[16]
+set_location_assignment PIN_BA2 -to DRAM_DQ[17]
+set_location_assignment PIN_BC2 -to DRAM_DQ[18]
+set_location_assignment PIN_BJ1 -to DRAM_DQ[19]
+set_location_assignment PIN_BE4 -to DRAM_DQ[20]
+set_location_assignment PIN_BG1 -to DRAM_DQ[21]
+set_location_assignment PIN_BC1 -to DRAM_DQ[22]
+set_location_assignment PIN_BD1 -to DRAM_DQ[23]
+set_location_assignment PIN_BN5 -to DRAM_DQ[24]
+set_location_assignment PIN_BM9 -to DRAM_DQ[25]
+set_location_assignment PIN_BM8 -to DRAM_DQ[26]
+set_location_assignment PIN_BN11 -to DRAM_DQ[27]
+set_location_assignment PIN_BN8 -to DRAM_DQ[28]
+set_location_assignment PIN_BN14 -to DRAM_DQ[29]
+set_location_assignment PIN_BM11 -to DRAM_DQ[30]
+set_location_assignment PIN_BN16 -to DRAM_DQ[31]
+set_location_assignment PIN_BK32 -to DRAM_CLK
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_CLK
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_CKE
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[0]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[1]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[2]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[3]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[4]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[5]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[6]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[7]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[8]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[9]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[10]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[11]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_ADDR[12]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_BA[0]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_BA[1]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[0]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[1]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[2]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[3]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[4]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[5]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[6]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[7]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[8]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[9]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[10]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[11]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[12]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[13]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[14]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[15]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[16]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[17]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[18]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[19]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[20]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[21]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[22]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[23]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[24]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[25]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[26]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[27]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[28]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[29]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[30]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQ[31]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_CS_n
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_WE_n
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_CAS_n
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_RAS_n
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQM[0]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQM[1]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQM[2]
+set_instance_assignment -name IO_STANDARD "1.8-V LVCMOS" -to DRAM_DQM[3]
+set_global_assignment -name LAST_QUARTUS_VERSION "26.3.0 Pro Edition"
+# The system's IP, listed by qsys-script (build.sh regenerates these lines)
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_cpu_clk.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_cpu_rst.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_sdram_clk.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_sdram_rst.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_cpu.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_ram.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_sdram.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_jtag_uart.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_led.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_sw.ip
+set_global_assignment -name IP_FILE ip/niosv_sys/niosv_sys_key.ip

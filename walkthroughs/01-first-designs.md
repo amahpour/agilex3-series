@@ -336,4 +336,4 @@ tools/build.sh part1/02_switch_counter program
 
 ## Next: Part 2
 
-Part 2 builds a RISC-V processor (Nios V) inside this same FPGA and has it print over the board's serial port.
+[Walkthrough 2](02-nios-v.md) builds a RISC-V processor (Nios V) inside this same FPGA and runs C on it. Or jump to [walkthrough 4](04-llm-in-logic.md), a language model built from logic alone.

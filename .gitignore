@@ -11,3 +11,24 @@ tmp-clearbox/
 # Simulation
 sim/obj_dir/
 **/sim/obj_dir/
+# Generated IP folders (only the .ip files are kept)
+**/ip/*/
+# Part 4: downloads, the C model build, traces, simulation builds
+part4/deps/
+part4/sim/obj/
+part4/sim/obj_sys/
+part4/sim/*.log
+# Part 2: generated system, BSP and builds
+part2/niosv_sys.qsys
+part2/niosv_sys/
+part2/sw/bsp/
+part2/sw/hello/build/
+part2/sw/llm/deps/
+part2/sw/llm/llm.c
+part2/sw/llm/llmq.c
+part2/sw/llm/build_*/
+# Quartus logs written by the build scripts
+part4/quartus/*.log
+# Written by the Nios V debug server (niosv-download)
+gdbopxdriscv.ini
+part2/sw/llm/build_*.cmake.log

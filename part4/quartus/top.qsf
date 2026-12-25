@@ -1,0 +1,47 @@
+# Logic-only LLM (stories260K) on the Terasic Atum A3 Nano
+# Device and configuration settings from Terasic's Atum A3 Nano golden_top
+set_global_assignment -name FAMILY "Agilex 3"
+set_global_assignment -name DEVICE A3CZ135BB18AE7S
+set_global_assignment -name TOP_LEVEL_ENTITY top
+set_global_assignment -name DEVICE_FILTER_PACKAGE VPBGA
+set_global_assignment -name USE_CONF_DONE SDM_IO16
+set_global_assignment -name USE_INIT_DONE SDM_IO13
+set_global_assignment -name STRATIXV_CONFIGURATION_SCHEME "ACTIVE SERIAL X4"
+set_global_assignment -name ACTIVE_SERIAL_CLOCK AS_FREQ_100MHZ
+set_global_assignment -name DEVICE_INITIALIZATION_CLOCK OSC_CLK_1_125MHZ
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+
+# Design files. The memory images and params.vh in ../mem are written by model/fxmodel.c.
+set_global_assignment -name SEARCH_PATH ../mem
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/llm_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/llm_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/printer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/top.sv
+set_global_assignment -name SDC_FILE top.sdc
+set_global_assignment -name IP_FILE ip/reset_release.ip
+set_global_assignment -name IP_FILE ip/pll.ip
+set_global_assignment -name IP_FILE ip/jtag_uart.ip
+
+# Clock (50 MHz)
+set_instance_assignment -name IO_STANDARD "1.2-V" -to CLOCK0_50
+set_location_assignment PIN_K43 -to CLOCK0_50
+# Push buttons (active-low)
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to KEY[1]
+set_location_assignment PIN_E2 -to KEY[0]
+set_location_assignment PIN_K3 -to KEY[1]
+# Slide switches
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[0]
+set_instance_assignment -name IO_STANDARD "1.2-V" -to SW[1]
+set_location_assignment PIN_A19 -to SW[0]
+set_location_assignment PIN_B24 -to SW[1]
+# User LEDs (active-low)
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to LED[3]
+set_location_assignment PIN_AG2 -to LED[0]
+set_location_assignment PIN_AM6 -to LED[1]
+set_location_assignment PIN_AF1 -to LED[2]
+set_location_assignment PIN_AF2 -to LED[3]
+set_global_assignment -name LAST_QUARTUS_VERSION "26.3.0 Pro Edition"

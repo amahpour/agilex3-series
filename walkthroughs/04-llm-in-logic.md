@@ -1,0 +1,211 @@
+# Walkthrough 4 — A language model in pure logic
+
+This walkthrough builds a language model out of FPGA logic: no processor, no
+software. It takes Andrej Karpathy's 260K-parameter TinyStories model, turns it
+into integer arithmetic, checks the hardware against a C model in simulation,
+and runs it on the board. At 100 MHz it writes about 16,000 tokens a second.
+
+Every block of output is real, captured on 2026-12-24. Long outputs are trimmed
+where marked with `…`.
+
+## What you need
+
+- Everything from [walkthrough 1](01-first-designs.md): the board, Quartus Prime
+  Pro 26.3, and the udev rule.
+- `gcc`, `git` and `curl`. With Verilator 5 installed too, the build checks the
+  hardware in simulation before it compiles.
+- About 5 minutes for a compile.
+
+You don't need Part 2. The Nios V processor isn't involved here, so nothing
+needs to be built first.
+
+---
+
+## Step 1 — Turn the model into integers
+
+The model, `stories260K`, is a small Llama-style transformer trained on
+children's stories: 5 layers, 8 attention heads, a 512-token vocabulary.
+llama2.c runs it in floating point. Hardware wants integers, so the first step
+is an integer version of the model in C, [`part4/model/fxmodel.c`](../part4/model/fxmodel.c).
+It does exactly what the hardware will do, bit for bit:
+
+- **Weights** become 12-bit integers, with one scale factor per row.
+- **Activations** become fixed point: 32 bits between layers, 16 bits going
+  into each matrix multiply.
+- **`exp`, `1/√x`, `1/x` and the sigmoid** become lookup tables.
+
+From the root of this repo:
+
+```bash
+part4/build.sh sim
+```
+
+This clones llama2.c, downloads the model, builds the C model, and writes the
+memory images the hardware loads (`part4/mem/`). Then it compares the integer
+model with the float one on four prompts:
+
+```
+wrote memory files to mem (longest token 7 bytes)
+=== prompt 0 "Once upon a time": 5 prompt tokens
+teacher-forced top-1 agreement with float: 251/251 (100.0%), first miss at pos -1
+free-running: same tokens as float for 256 of 256 positions
+…
+=== prompt 3 "One day, a girl named Sue found a box": 19 prompt tokens
+teacher-forced top-1 agreement with float: 170/170 (100.0%), first miss at pos -1
+free-running: same tokens as float for 189 of 189 positions
+overall teacher-forced agreement: 854/854 (100.00%)
+```
+
+Two checks:
+
+- **Teacher-forced:** at every position, given the float model's story so far,
+  do both models pick the same next token? Yes, at all 854 positions.
+- **Free-running:** let each model write its own story. They're identical.
+  (Stories stop early when the model ends them.)
+
+Why 12-bit weights and not 8: with 8 bits, 98.6% of tokens matched and the
+stories drifted after a sentence or two.
+
+## Step 2 — Check the hardware in simulation
+
+The same command goes on to build the hardware, [`part4/rtl/`](../part4/rtl/),
+with Verilator and run it against the C model:
+
+```
+built sim/obj/vtb and sim/obj_sys/vsys
+prompt 0: PASS: bit-exact with the C model
+prompt 1: PASS: bit-exact with the C model
+prompt 2: PASS: bit-exact with the C model
+prompt 3: PASS: bit-exact with the C model
+```
+
+The whole run takes about 15 seconds. To see what the testbench checks, run it
+on one prompt:
+
+```bash
+cd part4 && sim/obj/vtb 0 deps/trace_p0.txt | tail -4
+```
+
+```
+tokens: hw 256, model 256, identical prefix 256
+vectors checked: 11776, mismatches: 0
+cycles: 1602565 total; timed 1597576 cycles for 255 tokens = 6265 cycles/token -> 15962 tok/s at 100 MHz
+PASS: bit-exact with the C model
+```
+
+It compares the hardware with the C model after every step of every layer
+(the attention inputs, the attention output, the feed-forward layer, the
+residual stream, the chosen token): 11,776 vectors in one story, all identical.
+It also counts clock cycles, so you know the speed before you compile.
+
+The second testbench, `sim/obj_sys/vsys`, adds the part that prints the story,
+and shows exactly what the board will send:
+
+```
+Once upon a time, there was a little girl named Lily. She loved to play outside in the park. …
+
+achieved tok/s: 15961
+(255 tokens in 1597576 clock cycles at 100 MHz, 6265 cycles per token)
+```
+
+## Step 3 — How the hardware works
+
+The design is one datapath that's reused for every step of the model:
+
+- **64 multipliers and an adder tree.** Each clock, 64 weights (one 768-bit
+  word from on-chip RAM) meet the current input vector. The tree has a tap
+  after 8 products and another after 64, so the same hardware computes a row
+  of a weight matrix, the attention scores of all 8 heads at once, or a sum of
+  squares for RMSNorm.
+- **A sequencer.** A state machine walks the model, phase by phase: embedding;
+  then, for each of the 5 layers, RMSNorm, q/k/v, attention, the output
+  projection, RMSNorm, the feed-forward layer; then the classifier and argmax.
+- **Everything stays on the chip.** The weights (3.2 Mbit as 12-bit integers),
+  the key/value cache for 256 tokens and the lookup tables use 332 of the 353
+  RAM blocks.
+
+The [Part 4 README](../part4/README.md) has a block diagram and the numeric
+formats.
+
+## Step 4 — Compile and run
+
+```bash
+part4/build.sh program
+```
+
+…loads the last build. The first time, run `part4/build.sh` with no argument:
+it does steps 1 and 2, compiles, programs the board and opens the terminal.
+The compile ends with:
+
+```
+Info (24095): Timing requirements were met
+…
+Info (21793): Quartus Prime Full Compilation was successful. 0 errors, 27 warnings
+```
+
+The design uses half the logic and nearly all the on-chip RAM:
+
+```
+Logic utilization (in ALMs) : 23,117 / 45,800 ( 50 % )
+Total RAM Blocks : 332 / 353 ( 94 % )
+Total DSP Blocks : 45 / 184 ( 24 % )
+```
+
+Three of the warnings are critical warning 127004, one for each lookup table
+whose depth isn't a power of two. Quartus pads the table and the extra entries
+are never read, so they're safe to ignore.
+
+A story starts as soon as the board is programmed. `juart-terminal` prints it:
+
+```
+juart-terminal: connected to hardware target using JTAG UART on cable
+juart-terminal: "Atum A3 Nano [1-11.2-iface0]", device 1, instance 0
+juart-terminal: (Use the IDE stop button or Ctrl-C to terminate)
+
+Once upon a time, there was a little girl named Lily. She loved to play outside in the park. One day, she saw a big, red ball. She wanted to play with it, but it was too high.
+Lily's mom said, "Lily, let's go to the park." Lily was sad and didn't know what to do. She said, "I want to play with your ball, but I can't find it."
+Lily was sad and didn't know what to do. She said, "I'm sorry, Lily. I didn't know what to do."
+Lily didn't want to help her mom, so she said, "I'm sorry, mom. I didn't know what to do." Her mom said, "Don't worry, Lily. We can help you.
+
+achieved tok/s: 15961
+(255 tokens in 1597576 clock cycles at 100 MHz, 6265 cycles per token)
+```
+
+The board's story is identical to the simulation's, and to llama2.c's on a PC.
+Press Ctrl-C to leave the terminal.
+
+## Step 5 — Try it
+
+| Do this | You should see |
+|---|---|
+| Press KEY0 | another story |
+| Set SW1/SW0, then press KEY0 | a different prompt: 00 "Once upon a time", 01 "Tom and Lily went to the park", 10 "The little dog was sad because", 11 "One day, a girl named Sue found a box" |
+
+The LEDs show what the design is doing: LED0 lights while the engine is
+thinking (about 16 ms a story), LED1 while text is still going out over the
+USB cable, LED2 blinks as a heartbeat, and LED3 lights once a story has
+finished.
+
+The text isn't lost if the terminal isn't open: it waits on the chip until
+`juart-terminal` connects. Until then LED1 stays lit, and KEY0 does nothing,
+because a new story starts only once the last one has gone out.
+
+## How fast is that?
+
+| Where it runs | Tokens per second |
+|---|---|
+| This design: pure logic at 100 MHz | 15,961 |
+| One core of an Intel Core Ultra 7 265 (llama2.c, float, `gcc -O2`) | 8,793 |
+| Part 2's Nios V processor, on the same chip (llama2.c, float) | 10.2 |
+
+The processor needs about 10 million clock cycles per token. The logic needs
+about 6,000, because it does 64 multiply-adds every clock and nothing else: no
+instructions to fetch, no cache misses, no loop overhead.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `part4/build.sh sim` says Verilator isn't installed | The simulation is optional. Install Verilator 5 to run it, or go straight to `part4/build.sh`. |
+| `juart-terminal` connects but prints nothing | The story already went to an earlier terminal: press KEY0 for a new one. If another `juart-terminal` is still open, close it, because only one can connect. |
+| The story stops mid-sentence | That's the 256-token limit, the same as llama2.c's default. |
