@@ -80,10 +80,10 @@ prompt 3: PASS: bit-exact with the C model
 ```
 
 The whole run takes about 15 seconds. To see what the testbench checks, run it
-on one prompt:
+on one prompt (the parentheses keep you in the root of the repo):
 
 ```bash
-cd part4 && sim/obj/vtb 0 deps/trace_p0.txt | tail -4
+(cd part4 && sim/obj/vtb 0 deps/trace_p0.txt | tail -4)
 ```
 
 ```
@@ -130,12 +130,13 @@ formats.
 ## Step 4 — Compile and run
 
 ```bash
-part4/build.sh program
+part4/build.sh
 ```
 
-…loads the last build. The first time, run `part4/build.sh` with no argument:
-it does steps 1 and 2, compiles, programs the board and opens the terminal.
-The compile ends with:
+With no argument it repeats steps 1 and 2 (a few seconds), compiles (about 5
+minutes), programs the board and opens the terminal. After that,
+`part4/build.sh program` reloads the last build without compiling. The compile
+ends with:
 
 ```
 Info (24095): Timing requirements were met

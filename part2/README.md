@@ -72,7 +72,8 @@ both, and opens the terminal. Steps one at a time: `build.sh hw`, `build.sh sw`,
    (`malloc failed!`): the HAL assumes both share one memory. Everything is in
    SDRAM here; see [`sw/bsp_settings.tcl`](sw/bsp_settings.tcl).
 4. **`niosv-download` leaves its debug server running**, which holds the JTAG
-   cable. `build.sh` stops it.
+   cable. `build.sh` stops it. It also reads the terminal, so it swallows any
+   commands pasted after it; give it `< /dev/null`.
 
 The language model work turned up two CPU issues as well; they're in
 [`sw/llm/README.md`](sw/llm/README.md).

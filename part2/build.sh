@@ -35,12 +35,12 @@ run() {
   quartus_pgm -c "Atum A3 Nano" -m jtag -o "p;output_files/top.sof"
   # After programming, whatever program is still in SDRAM boots for a moment.
   # Load ours with the CPU halted, throw away what the old one printed, then start.
-  niosv-download -r sw/hello/build/hello.elf -c 1
+  niosv-download -r sw/hello/build/hello.elf -c 1 < /dev/null
   pkill -u "$USER" -f ash-probe-server || true   # niosv-download leaves its debug server running
   # < /dev/null: timeout moves the command out of the terminal's foreground, and a
   # background program that touches the terminal is frozen by it.
   timeout 3 juart-terminal -c 1 -d 1 -i 0 < /dev/null > /dev/null 2>&1 || true
-  niosv-download -g -c 1
+  niosv-download -g -c 1 < /dev/null
   pkill -u "$USER" -f ash-probe-server || true
   juart-terminal -c 1 -d 1 -i 0
 }

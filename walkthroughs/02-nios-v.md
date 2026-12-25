@@ -186,13 +186,27 @@ Load the FPGA, then the program, then open the console:
 
 ```bash
 quartus_pgm -c "Atum A3 Nano" -m jtag -o "p;output_files/top.sof"
-niosv-download -g -r sw/hello/build/hello.elf -c 1
+niosv-download -r sw/hello/build/hello.elf -c 1 < /dev/null
+pkill -u $USER -f ash-probe-server
+timeout 3 juart-terminal -c 1 -d 1 -i 0 < /dev/null > /dev/null
+niosv-download -g -c 1 < /dev/null
 pkill -u $USER -f ash-probe-server
 juart-terminal -c 1 -d 1 -i 0
 ```
 
-`niosv-download` leaves a debug server running that holds the USB cable, so
-`pkill` stops it before `juart-terminal` connects.
+Why so many steps:
+
+- Programming the FPGA doesn't clear the SDRAM, so whatever program ran last
+  starts up for a moment and prints into the console's buffer.
+- `niosv-download -r` loads the new program but leaves the processor stopped.
+- The 3-second `juart-terminal` empties the buffer of the old program's text.
+- `niosv-download -g` starts the new program.
+- `niosv-download` leaves a debug server running that holds the USB cable, so
+  `pkill` stops it before each `juart-terminal`.
+- `< /dev/null` keeps `niosv-download` and the first `juart-terminal` from
+  reading the terminal. Without it, they swallow the lines you paste after them.
+
+`./build.sh run` does all of this in one command.
 
 ```
 juart-terminal: connected to hardware target using JTAG UART on cable
@@ -220,7 +234,8 @@ Press Ctrl-C to leave the console. The program keeps running.
 ## Bonus: a language model on the processor
 
 [`part2/sw/llm/`](../part2/sw/llm/) runs Andrej Karpathy's llama2.c on this
-processor, with his TinyStories models. One command builds it and runs it:
+processor, with his TinyStories models. One command builds it and runs it,
+from the root of this repo (`cd ..` first if you're still in `part2/`):
 
 ```bash
 part2/sw/llm/llm.sh float
@@ -247,7 +262,7 @@ about 1,500 times faster.
 | `niosv-bsp` says "Memory device sdram not found" | The SDRAM controller's `_hw.tcl` is missing the line that marks it as memory. Use the copy in `part2/sdram_axi/`. |
 | The program prints `malloc failed!` | The heap and the stack are in different memories. Use `sw/bsp_settings.tcl`. |
 | `juart-terminal` can't connect | Stop the debug server: `pkill -u $USER -f ash-probe-server`. |
-| The console starts with a few words from an earlier program | After the FPGA is programmed, the program still in SDRAM runs for a moment, until `niosv-download` resets the processor. `part2/build.sh run` clears it out for you. |
+| The console starts with a few words from an earlier program | After the FPGA is programmed, the program still in SDRAM runs for a moment. Load with `niosv-download -r`, empty the console with the 3-second `juart-terminal`, then start with `niosv-download -g`, as in step 7. `part2/build.sh run` does it for you. |
 | Platform Designer reports duplicate blocks | `niosv_sys.qsys` was already there when `qsys-script` ran. Delete it and `ip/niosv_sys/`, then run it again. |
 | Altera's own Nios V example won't build: `Error (25606): Visual Designer Studio license is not available` | It needs a paid license. This walkthrough's script doesn't. |
 
