@@ -3,7 +3,7 @@
 #   part2/sw/llm/llm.sh float   stories260K, float32 (llama2.c's run.c)
 #   part2/sw/llm/llm.sh int8    stories260K, int8 (llama2.c's runq.c)
 #   part2/sw/llm/llm.sh dot4    stories260K, int8, inner loop on the ci_dot4 custom instruction
-#   part2/sw/llm/llm.sh 15m     stories15M (17 MB as int8) with ci_dot4; loading it takes about a minute
+#   part2/sw/llm/llm.sh 15m     stories15M (17 MB as int8) with ci_dot4; loading it takes about 30 s
 # float and int8 run on the Part 2 hardware (part2/build.sh hw sw);
 # dot4 and 15m need the hardware with the custom instruction (part2/build.sh dot4).
 set -euo pipefail

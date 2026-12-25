@@ -26,7 +26,7 @@ llama2.c measures it (tokens after the first, over the time since the first).
 |---|---|
 | **This design: pure logic, 100 MHz** | **15,961** |
 | One core of an Intel Core Ultra 7 265 (llama2.c `run.c`, float, `-O2`) | 8,793 |
-| Nios V/g soft CPU on the same chip, float ([Part 2](../part2/llm/)) | 10.2 |
+| Nios V/g soft CPU on the same chip, float ([Part 2](../part2/sw/llm/)) | 10.2 |
 | Nios V/g, int8 | 6.2 |
 | Nios V/g, int8 + a custom dot-product instruction | 6.9 |
 

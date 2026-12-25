@@ -26,6 +26,11 @@ Greedy decoding, prompt "Once upon a time", Nios V/g at 100 MHz.
 | stories260K | int8 (groups of 4) | 6.2 tok/s | 6.9 tok/s |
 | stories15M | int8 (groups of 32), 17 MB | 0.43 tok/s | **0.69 tok/s (1.6×)** |
 
+The stories15M numbers come from one compile of the hardware. Another compile
+of the same design ran the custom-instruction version at 0.66 tok/s, about 5%
+slower. The stories260K numbers didn't change between compiles: that model runs
+mostly from the caches, while stories15M streams from SDRAM.
+
 The float story is identical to llama2.c's on a PC. The int8 story matches
 llama2.c's int8 version (`runq.c`) on a PC except for the last five words, where
 a tiny floating-point difference between the two machines tips one choice the
@@ -34,7 +39,7 @@ as without.
 
 int8 is slower than float for stories260K on this CPU, which has a
 floating-point unit. int8's advantage is size: stories15M is 17 MB as int8
-instead of 58 MB, so it loads over JTAG in 52 seconds.
+instead of 58 MB, so it loads over JTAG in about 25 seconds.
 
 ## How the port works
 
