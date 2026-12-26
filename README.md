@@ -18,7 +18,7 @@ agent to drive.
 | [`part1/02_switch_counter/`](part1/02_switch_counter/) | A 4-bit counter steered by the switches and buttons, with a simulation testbench |
 | [`part2/`](part2/) | A Nios V RISC-V processor system with 64 MB of SDRAM, built from a Tcl script, and a C program for it |
 | [`part2/sw/llm/`](part2/sw/llm/) | Karpathy's llama2.c running on that processor |
-| [`part4/`](part4/) | The same language model built from pure logic, no processor: about 16,000 tokens a second |
+| [`part4/`](part4/) | The same language model built from pure logic, no processor: type a prompt, get a story at about 16,000 tokens a second |
 | [`tools/build.sh`](tools/build.sh) | One command to compile a design and load it onto the board |
 | [`tools/60-altera-usb-blaster.rules`](tools/60-altera-usb-blaster.rules) | udev rule, so the programmer works without root |
 

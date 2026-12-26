@@ -10,14 +10,16 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 8; i++) tick();
     t->rst = 0;
     for (int a = 1; a < argc; a++) {
+        while (!t->idle) tick();  // at "Prompt: "
         t->psel = atoi(argv[a]);
-        t->start = 1; tick(); t->start = 0;
-        for (int i = 0; i < 4; i++) tick();
+        t->go = 1; tick(); t->go = 0;
+        for (int i = 0; i < 20; i++) tick();
         long n = 0;
         while (!t->idle && n < 100000000) { tick(); n++; }
         fflush(stdout);
         fprintf(stderr, "[prompt %s: %ld clocks until printing finished]\n", argv[a], n);
     }
+    printf("\n");
     delete t;
     return 0;
 }

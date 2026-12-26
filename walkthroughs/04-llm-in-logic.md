@@ -3,9 +3,10 @@
 This walkthrough builds a language model out of FPGA logic: no processor, no
 software. It takes Andrej Karpathy's 260K-parameter TinyStories model, turns it
 into integer arithmetic, checks the hardware against a C model in simulation,
-and runs it on the board. At 100 MHz it writes about 16,000 tokens a second.
+and runs it on the board. At 100 MHz it writes about 16,000 tokens a second,
+and you can type your own prompts into it.
 
-Every block of output is real, captured on 2026-12-24. Long outputs are trimmed
+Every block of output is real, captured on 2026-12-24 and 2026-12-25. Long outputs are trimmed
 where marked with `…`.
 
 ## What you need
@@ -41,11 +42,13 @@ part4/build.sh sim
 ```
 
 This clones llama2.c, downloads the model, builds the C model, and writes the
-memory images the hardware loads (`part4/mem/`), including the 512 prompts the
-board picks from, listed in `part4/mem/prompts.txt`. Then it compares the
+memory images the hardware loads (`part4/mem/`), including the 512 built-in
+prompts, listed in `part4/mem/prompts.txt`, and the tables the tokenizer uses
+to turn typed text into tokens. Then it compares the
 integer model with the float one on the four hand-written prompts:
 
 ```
+tokenizer: 165 pairs merge, 61 x 66 table
 wrote memory files to mem (longest token 7 bytes)
 === prompt 0 "Once upon a time": 5 prompt tokens
 teacher-forced top-1 agreement with float: 251/251 (100.0%), first miss at pos -1
@@ -73,18 +76,24 @@ The same command goes on to build the hardware, [`part4/rtl/`](../part4/rtl/),
 with Verilator and run it against the C model:
 
 ```
-built sim/obj/vtb and sim/obj_sys/vsys
+built sim/obj/vtb, sim/obj_tok/vtok and sim/obj_sys/vsys
 prompt 0: PASS: bit-exact with the C model
 prompt 1: PASS: bit-exact with the C model
 prompt 2: PASS: bit-exact with the C model
 prompt 3: PASS: bit-exact with the C model
 prompt 77: PASS: bit-exact with the C model
 prompt 469: PASS: bit-exact with the C model
+typed prompt 1: PASS: bit-exact with the C model
+typed prompt 2: PASS: bit-exact with the C model
+tokenizer: PASS: same tokens as llama2.c
 ```
 
 Prompts 77 and 469 are two of the 508 built ones: "Once upon a time, a happy
-cat saw a rainbow" and "One day, a big lion met a new friend". The whole run
-takes about 15 seconds. To see what the testbench checks, run it
+cat saw a rainbow" and "One day, a big lion met a new friend". The two typed
+prompts reach the engine the way the board's tokenizer hands them over: "The
+cat sat on the mat", and a 62-character jumble that makes 60 tokens. The last
+line types 3,000 strings into the tokenizer and compares its tokens with the
+ones llama2.c's own `encode()` makes. The whole run takes about 20 seconds. To see what the testbench checks, run it
 on one prompt (the parentheses keep you in the root of the repo):
 
 ```bash
@@ -103,10 +112,11 @@ It compares the hardware with the C model after every step of every layer
 residual stream, the chosen token): 11,776 vectors in one story, all identical.
 It also counts clock cycles, so you know the speed before you compile.
 
-The second testbench, `sim/obj_sys/vsys`, adds the part that prints the story,
+Another testbench, `sim/obj_sys/vsys`, adds the part that prints the story,
 and shows exactly what the board will send:
 
 ```
+Prompt: Once upon a time
 Once upon a time, there was a little girl named Lily. She loved to play outside in the park. …
 
 achieved tok/s: 15961
@@ -125,9 +135,12 @@ The design is one datapath that's reused for every step of the model:
 - **A sequencer.** A state machine walks the model, phase by phase: embedding;
   then, for each of the 5 layers, RMSNorm, q/k/v, attention, the output
   projection, RMSNorm, the feed-forward layer; then the classifier and argmax.
+- **A tokenizer.** A typed prompt becomes tokens the way llama2.c's `encode()`
+  makes them: one token per character, then, over and over, merge the adjacent
+  pair whose merged token scores best. Two small tables say which pairs merge.
 - **Everything stays on the chip.** The weights (3.2 Mbit as 12-bit integers),
-  the key/value cache for 256 tokens, the lookup tables and the 512 prompts use
-  340 of the 353 RAM blocks.
+  the key/value cache for 256 tokens, the lookup tables, the 512 prompts and
+  the tokenizer's tables use 344 of the 353 RAM blocks.
 
 The [Part 4 README](../part4/README.md) has a block diagram and the numeric
 formats.
@@ -152,8 +165,8 @@ Info (21793): Quartus Prime Full Compilation was successful. 0 errors, 26 warnin
 The design uses half the logic and nearly all the on-chip RAM:
 
 ```
-Logic utilization (in ALMs) : 23,138 / 45,800 ( 51 % )
-Total RAM Blocks : 340 / 353 ( 96 % )
+Logic utilization (in ALMs) : 25,451 / 45,800 ( 56 % )
+Total RAM Blocks : 344 / 353 ( 97 % )
 Total DSP Blocks : 45 / 184 ( 24 % )
 ```
 
@@ -180,12 +193,37 @@ achieved tok/s: 15961
 
 The `Prompt:` line shows what the model was given, and the story continues it.
 The board's story is identical to the simulation's, and to llama2.c's on a PC.
-Leave the terminal open for the next step.
+After the story the board prints `Prompt:` again and waits for you. Leave the
+terminal open for the next step.
 
 ## Step 5 — Try it
 
-Press KEY0. The board picks one of its 512 prompts at random, prints it, and
-writes a story from it:
+At `Prompt:`, type a prompt and press Enter:
+
+```
+Prompt: The FPGA wanted to tell a story.
+The FPGA wanted to tell a story. Every day, she would go to the park with her mom. She saw a big box with a big box. She wanted to see what was inside.
+One day, Fluffy went to the park. …
+
+achieved tok/s: 15961
+(255 tokens in 1597576 clock cycles at 100 MHz, 6265 cycles per token)
+```
+
+The board echoes what you type, because `juart-terminal` doesn't, and
+Backspace works; arrow keys are ignored. A prompt can be up to 62 characters,
+and the board ignores keys past that. When you press Enter, the tokenizer in
+the logic turns your text into tokens, the same ones llama2.c's `encode()`
+makes, and the engine starts. The story begins with your prompt, because
+llama2.c prints the prompt as part of the story too, and it's the same story
+llama2.c writes on a PC.
+
+The speed is exactly the first story's. Every story that runs to 256 tokens
+takes the same number of clock cycles, whatever the words, because the
+hardware does the same work for every token. A story the model ends early is
+shorter, and its average is a little faster.
+
+Or press KEY0. The board picks one of its 512 built-in prompts at random,
+prints it after `Prompt:`, and writes a story from it:
 
 ```
 Prompt: One day, a big lion met a new friend
@@ -195,18 +233,18 @@ achieved tok/s: 16142
 (241 tokens in 1492996 clock cycles at 100 MHz, 6195 cycles per token)
 ```
 
-Press it again for another. Each prompt always gives the same story, because
-the model always takes the most likely next word; a different prompt gives a
-different story. Press Ctrl-C to leave the terminal.
+Each prompt always gives the same story, because the model always takes the
+most likely next word; a different prompt gives a different story. Press
+Ctrl-C to leave the terminal.
 
 The LEDs show what the design is doing: LED2 blinks as a heartbeat and LED3
-lights once a story has finished. LED0 (the engine thinking) and LED1 (text
-still going out over the USB cable) are on for only milliseconds per story, so
-they just flicker.
+lights once a story has finished. LED0 (the engine thinking) and LED1 (a story
+under way, until `Prompt:` comes back) are on for only milliseconds per story,
+so they just flicker.
 
 The text isn't lost if the terminal isn't open: it waits on the chip until
-`juart-terminal` connects. Until then LED1 stays lit, and KEY0 does nothing,
-because a new story starts only once the last one has gone out.
+`juart-terminal` connects. Until then LED1 stays lit, and the board takes no
+new prompt, because a new story starts only once the last one has gone out.
 
 ## How fast is that?
 
@@ -225,5 +263,6 @@ instructions to fetch, no cache misses, no loop overhead.
 | Problem | Fix |
 |---|---|
 | `part4/build.sh sim` says Verilator isn't installed | The simulation is optional. Install Verilator 5 to run it, or go straight to `part4/build.sh`. |
-| `juart-terminal` connects but prints nothing | The story already went to an earlier terminal: press KEY0 for a new one. If another `juart-terminal` is still open, close it, because only one can connect. |
+| `juart-terminal` connects but prints nothing | The story and `Prompt:` already went to an earlier terminal. Type a prompt and press Enter, or press KEY0. If another `juart-terminal` is still open, close it, because only one can connect. |
+| Arrow keys don't move the cursor | The line can only be edited with Backspace; the board skips arrow keys. |
 | The story stops mid-sentence | That's the 256-token limit, the same as llama2.c's default. |

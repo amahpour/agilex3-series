@@ -5,6 +5,8 @@
 // stream after each half-layer, the FFN hidden vector, and the chosen token.
 //
 //   sim/obj/vtb <prompt#> <trace.txt> [steps]      (run from part4/)
+//   sim/obj/vtb typed <trace.txt> [steps]         a typed prompt: the trace's PROMPT line,
+//                                                 handed over the way rtl/tokenizer.sv does it
 #include "Vllm_engine.h"
 #include "Vllm_engine___024root.h"
 #include "verilated.h"
@@ -19,12 +21,19 @@
 using Key = std::tuple<std::string, int, int>;
 static std::map<Key, std::vector<long long>> trace;
 static std::vector<int> want_tokens;
+static std::vector<int> prompt_tokens;  // "PROMPT n t0 t1 ..."
 
 static void load_trace(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) { perror(path); exit(1); }
     char line[1 << 16];
     while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "PROMPT ", 7)) {
+            char *p = line + 7;
+            int x, m, n = (int)strtol(p, &p, 10);
+            while (n-- > 0 && sscanf(p, " %d%n", &x, &m) == 1) { prompt_tokens.push_back(x); p += m; }
+            continue;
+        }
         char tag[8];
         int pos, l, n;
         if (sscanf(line, "%7s %d %d%n", tag, &pos, &l, &n) < 3) continue;
@@ -91,24 +100,32 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: %s prompt trace.txt [steps]\n", argv[0]);
         return 1;
     }
-    int prompt = atoi(argv[1]);
+    bool typed = !strcmp(argv[1], "typed");
+    int prompt = typed ? 0 : atoi(argv[1]);
     int steps = argc > 3 ? atoi(argv[3]) : 256;
     load_trace(argv[2]);
     load_tokstr("mem/tokstr.hex");
 
     auto *top = new Vllm_engine;
     auto *r = top->rootp;
+    // the tokenizer's read port: token tp_addr comes back two clocks later
+    int rd1 = 0;
     auto tick = [&] {
         top->clk = 0;
         top->eval();
+        int a = top->tp_addr;
         top->clk = 1;
         top->eval();
+        top->tp_tok = rd1;
+        rd1 = a < (int)prompt_tokens.size() ? prompt_tokens[a] : 0;
     };
     top->rst = 1;
     for (int i = 0; i < 8; i++) tick();
     top->rst = 0;
     tick();
     top->prompt_sel = prompt;
+    top->prompt_typed = typed;
+    if (typed && prompt_tokens.empty()) { fprintf(stderr, "no PROMPT line in %s\n", argv[2]); return 1; }
     top->steps = steps;
     top->start = 1;
     tick();
@@ -176,7 +193,8 @@ int main(int argc, char **argv) {
     if ((int)want.size() > steps) want.resize(steps);
     int same = 0;
     while (same < (int)got_tokens.size() && same < (int)want.size() && got_tokens[same] == want[same]) same++;
-    printf("--- story (prompt %d):\n%s\n---\n", prompt, story.c_str());
+    if (typed) printf("--- story (typed prompt, %zu tokens):\n%s\n---\n", prompt_tokens.size(), story.c_str());
+    else printf("--- story (prompt %d):\n%s\n---\n", prompt, story.c_str());
     printf("tokens: hw %zu, model %zu, identical prefix %d\n", got_tokens.size(), want.size(), same);
     printf("vectors checked: %d, mismatches: %d\n", checks, errors);
     printf("cycles: %lld total; timed %u cycles for %u tokens = %.0f cycles/token -> %.0f tok/s at 100 MHz\n", cyc,

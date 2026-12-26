@@ -12,7 +12,9 @@ module pll (input wire refclk, input wire rst, output wire outclk_0, output wire
 endmodule
 import "DPI-C" function int host_connected();
 import "DPI-C" function void uart_put(input int c);  // each byte the board sends, to the C++ side
-// Same handshake as altera_avalon_jtag_uart: 64-byte FIFO, drained only while juart-terminal is connected
+import "DPI-C" function int host_key();              // the next key typed in juart-terminal, or -1
+// Same handshake as altera_avalon_jtag_uart: 64-byte FIFO, drained only while juart-terminal is connected;
+// reading the data register takes the next key (bit 15 says there was one)
 module jtag_uart (input wire clk, input wire rst_n, input wire av_chipselect, input wire av_address,
                   input wire av_read_n, output logic [31:0] av_readdata, input wire av_write_n,
                   input wire [31:0] av_writedata, output logic av_waitrequest, output wire av_irq);
@@ -27,7 +29,14 @@ module jtag_uart (input wire clk, input wire rst_n, input wire av_chipselect, in
                 uart_put(int'(av_writedata[7:0]));
                 used = used + 1;
             end
-            if (av_chipselect & ~av_read_n & av_waitrequest) av_readdata <= av_address ? {16'(64 - used), 16'd0} : 32'd0;
+            if (av_chipselect & ~av_read_n & av_waitrequest) begin
+                if (av_address) av_readdata <= {16'(64 - used), 16'd0};
+                else begin
+                    int k;
+                    k = host_key();
+                    av_readdata <= k >= 0 ? {16'd0, 1'b1, 7'd0, 8'(k)} : 32'd0;
+                end
+            end
             drain = drain + 1;
             if (drain == 40) begin drain = 0; if (used > 0 && host_connected() != 0) used = used - 1; end
         end

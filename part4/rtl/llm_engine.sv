@@ -15,7 +15,10 @@ module llm_engine #(
     input  wire         clk,
     input  wire         rst,
     input  wire         start,          // pulse: write a story
-    input  wire  [8:0]  prompt_sel,     // which of the 512 prompts in prompts.mem
+    input  wire  [8:0]  prompt_sel,     // which of the 512 prompts in prompts.mem ...
+    input  wire         prompt_typed,   // ... or 1: the typed prompt, from the tokenizer
+    output logic [5:0]  tp_addr,        // typed prompt: which token
+    input  wire  [8:0]  tp_tok,         // typed prompt: that token, two clocks later (0 past the end)
     input  wire  [8:0]  steps,          // positions to run, <= MAXPOS (256 like llama2.c)
     output logic        busy,
     output logic        tok_valid,      // one pulse per printed token
@@ -93,6 +96,7 @@ module llm_engine #(
     logic [2:0]  layer;
     logic [1:0]  nsel;      // which norm: 0 attention, 1 ffn, 2 final
     logic [8:0]  psel;
+    logic        typed;
     logic [8:0]  steps_r;
     logic [2:0]  sub;
     logic [9:0]  cnt, cnt_max;
@@ -512,6 +516,8 @@ module llm_engine #(
         case (phase)
             P_IDLE: if (start) begin
                 psel <= prompt_sel;
+                typed <= prompt_typed;
+                tp_addr <= 6'd0;
                 steps_r <= steps;
                 busy <= 1'b1;
                 pr_addr <= {prompt_sel, 5'd0};
@@ -523,7 +529,7 @@ module llm_engine #(
             P_START: begin
                 sub <= sub + 3'd1;
                 if (sub == 3'd3) begin
-                    token <= pdata[8:0];
+                    token <= typed ? tp_tok : pdata[8:0];
                     pos <= 9'd0;
                     sub <= 3'd0;
                     phase <= P_EMB;
@@ -536,12 +542,16 @@ module llm_engine #(
                         emb_addr <= token;
                         rope_addr <= {pos[7:0], 2'd0};
                         pr_addr <= {psel, 5'(pos + 9'd1)};
+                        tp_addr <= 6'(pos + 9'd1);
                     end
                     3'd1: rope_addr <= {pos[7:0], 2'd1};
                     3'd2: rope_addr <= {pos[7:0], 2'd2};
                     3'd3: begin
                         rope_addr <= {pos[7:0], 2'd3};
-                        pnext <= pos + 9'd1 < 9'd32 ? pdata[8:0] : 9'd0;
+                        // the prompt's next token, or 0 once the model takes over: a prompt
+                        // in ROM has up to 32 tokens, a typed one up to 64
+                        if (typed) pnext <= pos + 9'd1 < 9'd64 ? tp_tok : 9'd0;
+                        else pnext <= pos + 9'd1 < 9'd32 ? pdata[8:0] : 9'd0;
                         cs[0] <= rdata;
                     end
                     3'd4: cs[1] <= rdata;

@@ -17,6 +17,7 @@ sim/obj_dir/
 part4/deps/
 part4/sim/obj/
 part4/sim/obj_sys/
+part4/sim/obj_tok/
 part4/sim/*.log
 # Part 2: generated system, BSP and builds
 part2/niosv_sys.qsys

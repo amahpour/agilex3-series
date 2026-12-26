@@ -13,11 +13,17 @@ Lily's mom said, "Lily, let's go to the park." Lily was sad and didn't know what
 
 achieved tok/s: 15961
 (255 tokens in 1597576 clock cycles at 100 MHz, 6265 cycles per token)
+
+Prompt: The FPGA wanted to tell a story.
+The FPGA wanted to tell a story. Every day, she would go to the park with her mom. She saw a big box with a big box. She wanted to see what was inside. …
 ```
 
-That's the board's output, word for word the same story llama2.c writes on a
-PC with floating point. Press KEY0 and the board picks another prompt at
-random, prints it, and writes a new story from it.
+That's the board's output. The first story starts by itself when the board is
+programmed. Then the board prints `Prompt:` and waits: the second story came
+from typing a prompt and pressing Enter. Turning the typed text into tokens is
+done in logic too. Both are word for word the stories llama2.c writes on a PC
+with floating point. Or press KEY0, and the board picks one of 512 built-in
+prompts at random.
 
 ## Results
 
@@ -37,10 +43,10 @@ code, at 100 MHz.
 
 | Resource | Used | Of |
 |---|---|---|
-| Logic (ALMs) | 23,138 (51%) | 45,800 |
-| RAM blocks (M20K) | 340 (96%) | 353 |
+| Logic (ALMs) | 25,451 (56%) | 45,800 |
+| RAM blocks (M20K) | 344 (97%) | 353 |
 | DSP blocks | 45 (24%) | 184 |
-| Clock | 100 MHz: timing met, with 0.2 ns to spare | |
+| Clock | 100 MHz: timing met, with 0.46 ns to spare | |
 
 Each token takes about 5,000 clock cycles at the start of a story and about
 7,500 by token 256, because attention looks back over every earlier token.
@@ -65,7 +71,8 @@ flowchart LR
     OS --> R["RoPE"] --> KV
     OS --> A["SwiGLU"] --> H
     OS --> X
-    OS --> AM["Argmax"] --> P["Printer"] --> U["JTAG UART"]
+    OS --> AM["Argmax"] --> P["Console"] <--> U["JTAG UART"]
+    P -->|typed text| TK["Tokenizer"] -->|prompt tokens| seq
 ```
 
 **One datapath, reused for everything.** Each clock, 64 multipliers take one
@@ -90,6 +97,15 @@ the PC:
 all four test prompts. 8-bit weights agreed on 98.6% of tokens, and the stories
 drifted.
 
+**The tokenizer is logic too.** A typed prompt has to become tokens before the
+model can read it. llama2.c does that in `encode()`: BOS, a space, one token per
+character, and then, over and over, it merges the adjacent pair whose merged
+token scores best, until no pair merges. [`rtl/tokenizer.sv`](rtl/tokenizer.sv)
+does the same thing. The single-character tokens pile up as you type, and Enter
+starts the merging. Which pairs merge comes from two tables that `fxmodel.c`
+writes from the vocabulary: 165 pairs, in a 61 × 66 grid. Merging a full line
+of 62 characters takes at most about 130 microseconds.
+
 **Checked twice before touching the board.** [`model/fxmodel.c`](model/fxmodel.c)
 is an integer-only C model of exactly what the hardware computes. It writes the
 memory images and compares its stories with llama2.c's: all 854 tokens it
@@ -97,9 +113,12 @@ predicts on the four hand-written prompts match the float model's. Then a Verila
 testbench runs the Verilog and compares it with the C model at every step (q,
 k, v, attention output, the residual stream after each half-layer, the FFN
 hidden vector, the chosen token): 11,776 vectors per story, zero mismatches,
-on six prompts. A third testbench, [`sim/buttons.sh`](sim/buttons.sh), runs the
-real board top with stand-ins for the Altera IP, presses KEY0, and checks what
-the board prints.
+on six prompts and two typed ones, one of them 60 tokens long. The tokenizer
+is checked against llama2.c's own `encode()` on 3,000 strings typed into it,
+with the same tokens every time. A last testbench, [`sim/buttons.sh`](sim/buttons.sh),
+runs the real board top with stand-ins for the Altera IP. It types prompts
+(with Backspace, arrow keys and too many characters), presses KEY0, and checks
+what the board prints; typed stories have to match the C model's word for word.
 
 ## Build and run
 
@@ -118,34 +137,43 @@ On the board:
 
 | | |
 |---|---|
-| KEY0 | write another story, from one of 512 prompts picked at random |
+| Keyboard | at `Prompt:`, type a prompt and press Enter |
+| KEY0 | write a story from one of 512 built-in prompts, picked at random |
 | LED0 | on while the engine is thinking: about 16 ms a story, so only a flicker |
-| LED1 | on while text is still going out over JTAG: a flicker with a terminal open, steady until one connects |
+| LED1 | on while a story is under way, until `Prompt:` comes back: a flicker with a terminal open, steady until one connects |
 | LED2 | heartbeat, about 1.5 blinks a second |
 | LED3 | on once a story has finished |
 
-Each story begins with a `Prompt:` line, the words the model was given; the
-story that follows continues them. The prompts are listed in
-[`mem/prompts.txt`](mem/prompts.txt): four written by hand and 508 built from
-three pieces, like "One day, a big lion met a new friend". KEY0 picks one from
-a counter that wraps every 5 microseconds, too fast for any hand to time.
+After each story the board prints `Prompt:` and waits. Type up to 62
+characters and press Enter. Backspace works, and the board echoes what you type
+(`juart-terminal` doesn't). The story starts with your prompt, because
+llama2.c prints the prompt too, and then continues it. A typed prompt can be up
+to 64 tokens long; the built-in ones are limited to 32.
+
+KEY0 picks one of the built-in prompts instead and prints it after `Prompt:`.
+They're listed in [`mem/prompts.txt`](mem/prompts.txt): four written by hand and
+508 built from three pieces, like "One day, a big lion met a new friend". KEY0
+picks one from a counter that wraps every 5 microseconds, too fast for any hand
+to time.
 
 A story also starts by itself right after programming, from prompt 0, "Once
 upon a time". The text waits in a FIFO until `juart-terminal` connects, so you
-won't miss it. KEY0 starts a new story only once the last one has gone out.
+won't miss it. Keys and KEY0 count only at `Prompt:`. Keys typed during a story
+wait until it's over, and KEY0 presses are ignored.
 
 ## Files
 
 | Path | What it is |
 |---|---|
-| [`model/fxmodel.c`](model/fxmodel.c) | Integer C model: quantizes the model, writes `mem/`, checks against float, writes traces |
+| [`model/fxmodel.c`](model/fxmodel.c) | Integer C model: quantizes the model, writes `mem/` (with the tokenizer's tables), checks against float, writes traces |
 | [`rtl/llm_engine.sv`](rtl/llm_engine.sv) | The engine: sequencer and datapath |
 | [`rtl/llm_mem.sv`](rtl/llm_mem.sv) | ROM and RAM building blocks |
-| [`rtl/printer.sv`](rtl/printer.sv) | Token FIFO, token-to-text table, JTAG UART writer, the prompt line and the tok/s line |
-| [`rtl/top.sv`](rtl/top.sv) | Board top: PLL, reset, KEY0 and the random prompt, LEDs |
-| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks against the C model, `sys_tb` prints the story, `buttons.sh` presses KEY0 on the board top and checks what it prints |
+| [`rtl/console.sv`](rtl/console.sv) | The terminal side: token FIFO, token-to-text table, JTAG UART, the tok/s line; reads and echoes keys, and starts each story |
+| [`rtl/tokenizer.sv`](rtl/tokenizer.sv) | llama2.c's `encode()` in logic: typed text to tokens |
+| [`rtl/top.sv`](rtl/top.sv) | Board top: PLL, reset, KEY0 and the random count, LEDs |
+| [`sim/`](sim/) | Verilator testbenches: `tb.cpp` checks the engine against the C model, `tok_tb.cpp` the tokenizer against llama2.c, `sys_tb` prints stories, `buttons.sh` types and presses KEY0 on the board top and checks what it prints |
 | [`quartus/`](quartus/) | Quartus project and the three IP files (PLL, JTAG UART, Reset Release) |
-| [`mem/`](mem/) | Memory images and `params.vh`, written by `fxmodel.c`; `prompts.txt` lists the 512 prompts |
+| [`mem/`](mem/) | Memory images, `params.vh` and `tokenizer.vh`, written by `fxmodel.c`; `prompts.txt` lists the 512 prompts |
 
 ## Credits
 
